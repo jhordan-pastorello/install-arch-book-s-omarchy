@@ -1,0 +1,3 @@
+# O intel_ish_ipc não conhece o hub de sensores do Lakefield (8086:98fc): ensina o ID.
+# Sem isso o sensor "Lid Closed Detection" (HID-SENSOR-2000e1) não aparece e o galaxybook-lidd não sobe.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x98fc", RUN+="/bin/sh -c '/usr/bin/modprobe intel_ish_ipc; echo 8086 98fc > /sys/bus/pci/drivers/intel_ish_ipc/new_id 2>/dev/null || true'"

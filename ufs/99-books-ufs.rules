@@ -1,0 +1,4 @@
+# Galaxy Book S: o eUFS não volta do runtime suspend (NOP OUT failed -12). Mantém o UFS sempre ativo.
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x98fa", ATTR{power/control}="on"
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x98fa", DRIVER=="ufshcd", ATTR{rpm_lvl}="0", ATTR{spm_lvl}="0"
+ACTION=="add", SUBSYSTEM=="scsi", KERNELS=="0000:00:12.5", ATTR{power/control}="on"
