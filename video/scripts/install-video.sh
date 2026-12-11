@@ -91,7 +91,7 @@ copiar_se_ausente() {
 }
 copiar_se_ausente /etc/default/grub /etc/default/grub.bak-s2idle
 copiar_se_ausente /etc/modprobe.d/i915-lkf.conf /etc/modprobe.d/i915-lkf.conf.bak-s2idle
-LIBGALLIUM="$(find /usr/lib -maxdepth 1 -name 'libgallium-26.3.1*.so' -print -quit)"
+LIBGALLIUM="$(find /usr/lib -maxdepth 1 -name 'libgallium-*.so' -print -quit)"
 [[ -n "$LIBGALLIUM" ]] && copiar_se_ausente "$LIBGALLIUM" "${LIBGALLIUM}.orig"
 
 log "Preparando a árvore do kernel 7.3.6"

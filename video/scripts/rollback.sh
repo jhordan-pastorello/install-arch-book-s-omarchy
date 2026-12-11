@@ -24,7 +24,7 @@ fi
 depmod -a "$KVER"
 
 log "Restaurando o Mesa"
-LIBGALLIUM="$(find /usr/lib -maxdepth 1 -name 'libgallium-26.3.1*.so' -print -quit)"
+LIBGALLIUM="$(find /usr/lib -maxdepth 1 -name 'libgallium-*.so' -print -quit)"
 if [[ -n "$LIBGALLIUM" && -f "${LIBGALLIUM}.orig" ]]; then
   cp -a "${LIBGALLIUM}.orig" "$LIBGALLIUM"
 else

@@ -1,0 +1,11 @@
+# Mesa atualizado: recompila com o ID do Lakefield (0x9840).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = mesa
+
+[Action]
+Description = Galaxy Book S: agendando o Mesa com o ID do Lakefield...
+When = PostTransaction
+Exec = /usr/bin/systemctl start --no-block book-s-auto-mesa.service

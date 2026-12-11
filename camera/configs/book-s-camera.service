@@ -6,7 +6,7 @@ ConditionPathExists=/opt/book-s-camera/scripts/autostart.sh
 [Service]
 Type=oneshot
 ExecStart=/opt/book-s-camera/scripts/autostart.sh
-TimeoutStartSec=120
+TimeoutStartSec=900
 
 [Install]
 WantedBy=graphical.target

@@ -9,6 +9,17 @@ if lsmod | grep -q '^intel_ipu6_isys'; then
   exit 0
 fi
 
+# Kernel mudou desde o último build? Recompila os módulos para o kernel em uso (precisa dos headers).
+K="$(uname -r)"
+if [[ "$(modinfo -F vermagic "$S/hi1a1/hi1a1.ko" 2>/dev/null | cut -d' ' -f1)" != "$K" ]]; then
+  [[ -d /lib/modules/$K/build ]] || { echo "faltam os headers de $K para recompilar a câmera" >&2; exit 1; }
+  echo "kernel mudou para $K: recompilando os módulos da câmera"
+  for m in int346f bridge ipu hi1a1; do
+    make -C "/lib/modules/$K/build" M="$S/$m" clean >/dev/null 2>&1 || true
+    make -C "/lib/modules/$K/build" M="$S/$m" modules >/dev/null
+  done
+fi
+
 for m in v4l2-cci intel_skl_int3472_common videobuf2-dma-sg v4l2-fwnode v4l2-async videodev mc; do
   modprobe "$m"
 done

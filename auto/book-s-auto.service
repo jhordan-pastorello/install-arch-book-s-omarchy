@@ -1,0 +1,11 @@
+[Unit]
+Description=Galaxy Book S: checagem pós-boot (i915 e Mesa com os patches Lakefield)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/book-s-auto/book-s-auto.sh --all
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=infinity

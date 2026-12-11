@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Reconstrói o pacote Mesa 26.3.1-3 do Arch com o patch Lakefield e instala.
-# Usa o PKGBUILD oficial fixado na versão testada; o patch só adiciona o ID 0x9840.
+# Reconstrói o pacote Mesa do Arch com o patch Lakefield e instala.
+# Usa o PKGBUILD oficial da MESMA versão do mesa instalado (testado em 26.3.1-3);
+# MESA_TAG=1-26.3.1-3 fixa outra versão. O patch só adiciona o ID 0x9840.
 set -euo pipefail
 
 VIDEO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKDIR="${WORKDIR:-/var/tmp/install-arch-book-s-video}"
-TAG="1-26.3.1-3"
+MESA_VER="$(pacman -Q mesa 2>/dev/null | awk '{print $2}')"
+TAG="${MESA_TAG:-${MESA_VER/:/-}}"
+[[ -n $TAG ]] || TAG="1-26.3.1-3"
+PKGDIR="$PKGDIR-$TAG"
 URL="https://gitlab.archlinux.org/archlinux/packaging/packages/mesa/-/archive/${TAG}/${TAG}.tar.gz"
 PATCH_ORIGEM="$VIDEO_DIR/patches/0008-mesa-iris-add-lakefield-9840.patch"
 PATCH_DESTINO="0008-mesa-iris-add-lakefield-9840.patch"
@@ -23,22 +27,22 @@ done
 log "Preparando diretório de trabalho: $WORKDIR"
 install -d -m 700 "$WORKDIR"
 
-if [[ ! -d "$WORKDIR/mesa-pkg" ]]; then
+if [[ ! -d "$PKGDIR" ]]; then
   log "Baixando o PKGBUILD oficial do Mesa ($TAG)"
   curl -fL --retry 3 -o "$WORKDIR/mesa-${TAG}.tar.gz" "$URL"
-  rm -rf "$WORKDIR/mesa-pkg" "$WORKDIR/mesa-extract"
+  rm -rf "$PKGDIR" "$WORKDIR/mesa-extract"
   mkdir -p "$WORKDIR/mesa-extract"
   tar -xf "$WORKDIR/mesa-${TAG}.tar.gz" -C "$WORKDIR/mesa-extract"
-  mv "$WORKDIR"/mesa-extract/*/ "$WORKDIR/mesa-pkg"
+  mv "$WORKDIR"/mesa-extract/*/ "$PKGDIR"
   rm -rf "$WORKDIR/mesa-extract"
 else
-  log "Reaproveitando $WORKDIR/mesa-pkg"
+  log "Reaproveitando $PKGDIR"
 fi
 
-cp -a "$PATCH_ORIGEM" "$WORKDIR/mesa-pkg/$PATCH_DESTINO"
+cp -a "$PATCH_ORIGEM" "$PKGDIR/$PATCH_DESTINO"
 
 log "Adicionando o patch ao PKGBUILD"
-python3 - "$WORKDIR/mesa-pkg/PKGBUILD" "$WORKDIR/mesa-pkg/$PATCH_DESTINO" <<'PY'
+python3 - "$PKGDIR/PKGBUILD" "$PKGDIR/$PATCH_DESTINO" <<'PY'
 import hashlib
 import sys
 
@@ -61,9 +65,9 @@ if marcador not in text:
 open(pkgbuild, "w", encoding="utf-8").write(text)
 PY
 
-bash -n "$WORKDIR/mesa-pkg/PKGBUILD" || die "PKGBUILD gerado inválido"
+bash -n "$PKGDIR/PKGBUILD" || die "PKGBUILD gerado inválido"
 
-LIBGALLIUM="$(find /usr/lib -maxdepth 1 -name 'libgallium-26.3.1*.so' -print -quit)"
+LIBGALLIUM="$(find /usr/lib -maxdepth 1 -name 'libgallium-*.so' -print -quit)"
 if [[ -n "$LIBGALLIUM" && ! -e "${LIBGALLIUM}.orig" ]]; then
   log "Fazendo backup de $LIBGALLIUM"
   cp -a "$LIBGALLIUM" "${LIBGALLIUM}.orig"
@@ -71,12 +75,12 @@ fi
 
 log "Instalando dependências de build"
 pacman -S --needed --noconfirm base-devel >/dev/null
-cd "$WORKDIR/mesa-pkg"
+cd "$PKGDIR"
 # O makepkg não roda como root: as dependências são instaladas aqui e o build roda como "nobody".
 BUILD_USER="${BUILD_USER:-nobody}"
-chown -R "$BUILD_USER:" "$WORKDIR/mesa-pkg"
+chown -R "$BUILD_USER:" "$PKGDIR"
 chmod 755 "$WORKDIR"
-asbuild() { runuser -u "$BUILD_USER" -- env HOME="$WORKDIR/mesa-pkg" GNUPGHOME="$WORKDIR/mesa-pkg/.gnupg" "$@"; }
+asbuild() { runuser -u "$BUILD_USER" -- env HOME="$PKGDIR" GNUPGHOME="$PKGDIR/.gnupg" "$@"; }
 mapfile -t DEPS < <(asbuild makepkg --printsrcinfo | awk -F' = ' '/^\t(make|check)?depends(_x86_64)? = /{print $2}' | sort -u)
 mapfile -t FALTAM < <(pacman -T "${DEPS[@]}" || true)
 if ((${#FALTAM[@]})); then
@@ -87,7 +91,7 @@ log "Reconstruindo o Mesa (pode demorar bastante no Lakefield)"
 asbuild makepkg --nocheck --skippgpcheck --noconfirm -f
 
 log "Instalando os pacotes gerados"
-mapfile -t PKGS < <(ls "$WORKDIR"/mesa-pkg/*.pkg.tar.zst | grep -v -- '-debug-')
+mapfile -t PKGS < <(ls "$PKGDIR"/*.pkg.tar.zst | grep -v -- '-debug-')
 INSTALADOS=()
 for p in "${PKGS[@]}"; do
   nome=$(pacman -Qqp "$p")
@@ -97,5 +101,5 @@ done
 pacman -U --noconfirm "${INSTALADOS[@]}"
 
 log "Mesa reconstruído e instalado"
-echo "Verifique com: strings /usr/lib/libgallium-26.3.1*.so | grep 'LKF GT2'"
+echo "Verifique com: strings /usr/lib/libgallium-*.so | grep 'LKF GT2'"
 echo "Reinicie com: systemctl reboot"

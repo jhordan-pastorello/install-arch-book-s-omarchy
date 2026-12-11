@@ -1,0 +1,9 @@
+[Unit]
+Description=Galaxy Book S: checagem pós-boot 3 minutos depois de ligar
+
+[Timer]
+OnBootSec=3min
+Unit=book-s-auto.service
+
+[Install]
+WantedBy=timers.target

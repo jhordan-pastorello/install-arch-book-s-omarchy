@@ -19,9 +19,11 @@ diagnósticos e os detalhes de cada parte.
 | Mesa | `makepkg --asroot` (o makepkg atual recusa root) | build como usuário `nobody`, dependências instaladas antes |
 | Patch do Mesa no PKGBUILD | inserido dentro de `source=()`, desalinha os hashes das crates do Rust | acrescentado no fim do PKGBUILD |
 | Hub de sensores (ISH) | não tratado | regra de udev ensina `8086:98fc` ao `intel_ish_ipc` (sem isso a tampa não funciona) |
+| Bateria | não aparecia (sem ícone; o Omarchy achava que estava na tomada e ficava em "desempenho") | `ishtp_eclite` por DKMS aceita o EC-Lite `INT3538` do Lakefield |
 | Câmera | módulos prontos só para `arch1-1` | compila para o kernel em uso |
 | Firmwares do Windows | copiar de uma instalação do Windows | `tools/fetch-windows-firmware.sh` baixa do Microsoft Update Catalog |
-| `install-all.sh` | tampa + vídeo | UFS + tampa + áudio + digital + câmera + vídeo |
+| `install-all.sh` | tampa + vídeo | UFS + tampa + áudio + digital + câmera + vídeo + manutenção automática |
+| Atualizações | rodar os scripts de novo à mão | ganchos do pacman e checagem no boot refazem i915, Mesa e câmera sozinhos |
 
 ## Disco interno: por que o Omarchy quebrava
 
@@ -87,12 +89,14 @@ Partes separadas, na ordem recomendada:
 ```bash
 sudo ./ufs/install-ufs.sh                                   # 1. disco interno (obrigatório no 7.3+)
 sudo ./install.sh                                           # 2. tampa / suspensão
+sudo ./battery/install-battery.sh                           # 2b. bateria (ícone e perfis de energia)
 sudo ./audio/scripts/install-audio-dsp.sh windows-firmware/dsp_fw_release.bin   # 3. áudio + microfone
 #   (ou sem microfone: sudo ./audio/scripts/install-audio.sh)
 sudo ./fingerprint/scripts/install-fingerprint.sh --sudo    # 4. digital; depois: fprintd-enroll
 sudo install -Dm644 windows-firmware/cpd_component_signed.bin /usr/lib/firmware/intel/ipu/ipu4p_fw.bin
 sudo ./camera/scripts/install-camera.sh                     # 5. câmera
 sudo ./video/scripts/install-video.sh                       # 6. vídeo nativo (o Mesa demora horas)
+sudo ./auto/install-auto.sh                                 # 7. manutenção automática depois de atualizações
 ```
 
 ## Status no Omarchy (7.3.6-17-omarchy), testado depois do reboot
@@ -104,10 +108,36 @@ sudo ./video/scripts/install-video.sh                       # 6. vídeo nativo (
 | Brilho | ✅ | `intel_backlight` 6400/6400 |
 | GPU (Mesa) | ✅ | Hyprland: `Renderer: Mesa Intel(R) UHD Graphics (LKF GT2)` |
 | Tampa / suspensão | ✅ serviço ativo | ISH carregado, `galaxybook-lidd`: sensor `HID-SENSOR-2000e1` ativo, `_DSM` responde |
+| Bateria | ✅ | `BAT1` (SAMSUNG, 34,6 Wh, saúde 87%) no UPower; ícone e painel de energia do Omarchy |
+| Perfis de energia | ✅ | `power-profiles-daemon` (intel_pstate): o Omarchy troca sozinho entre tomada e bateria |
 | Alto-falantes / fone / microfone (DSP) | ✅ | placas `avs_dmic` + `avs_hdaudio`; PipeWire mostra saída e entradas; `book-s-audio-init` ok |
 | Câmera | ✅ | sobe sozinha no boot; `cam -l` lista "Internal front camera"; captura a 24 fps |
 | Digital | ✅ instalado | libfprint com `canvasbio_spi`, `fprintd` acha o CB2100; cadastre com `fprintd-enroll` |
 | Display externo DP/HDMI | ⚠️ não testado | `card1-DP-1 = disconnected` (nada conectado) |
+
+## Bateria e perfis de energia
+
+Sem correção a bateria não aparece: só existe o carregador (`ADP1`). No ACPI a bateria
+(`\_SB.BAT1`) depende do `ECLT`, o "EC-Lite" que roda no hub de sensores; o driver `ishtp_eclite`
+do kernel só procura o EC-Lite pelo ID `INTC1035`, e no Lakefield ele é `INT3538`. O
+`battery/install-battery.sh` instala por DKMS uma cópia do driver que aceita os dois.
+
+Efeito colateral importante: sem bateria o Omarchy acha que o notebook está na tomada e usa o
+perfil **desempenho** o tempo todo. Num notebook sem ventoinha isso esquenta muito.
+
+Com a bateria detectada, o painel de energia da barra do Omarchy mostra a carga e troca o perfil
+(economia / equilibrado / desempenho). O Omarchy lembra um perfil para a tomada e outro para a
+bateria. Pelo terminal:
+
+```bash
+omarchy-powerprofiles-set battery power-saver   # perfil usado na bateria
+omarchy-powerprofiles-set ac balanced           # perfil usado na tomada
+powerprofilesctl get                            # perfil atual
+```
+
+O `intel_idle.max_cstate=1` da etapa de vídeo segura o processador nos estados de descanso rasos
+(o próprio pendrive do Omarchy faz o mesmo no Lakefield com `intel_idle.states_off`); por isso o
+perfil **economia** faz mais diferença aqui que em outros notebooks.
 
 ## Hub de sensores (ISH): outra correção nova
 
@@ -117,15 +147,29 @@ O `intel_ish_ipc` do kernel não conhece o ISH do Lakefield (`8086:98fc`). Sem e
 `/etc/udev/rules.d/60-galaxybook-ish.rules`, que ensina o ID ao driver em todo boot (o mesmo
 truque que o áudio usa com o `snd_hda_intel`).
 
-## Atenção ao atualizar
+## Atualizações: tudo automático
 
-- **Kernel:** uma atualização do `linux-omarchy` troca o `i915.ko` e os headers. Depois dela, rode de
-  novo `sudo ./video/scripts/install-video.sh` e `sudo ./camera/scripts/install-camera.sh --build`.
-  O `acpi_call` se recompila sozinho pelo DKMS. A correção do UFS não depende da versão.
-- **Mesa:** uma atualização do `mesa` volta para a versão sem o ID `0x9840`. Rode de novo
-  `sudo ./video/scripts/build-install-mesa.sh` (ou segure o pacote com `IgnorePkg = mesa` no pacman.conf).
-- **Digital:** o gancho do pacman recompila o libfprint sozinho.
-- Nunca reinicie por sysrq neste aparelho; use `systemctl reboot`.
+O `install-all.sh` instala no final o `auto/install-auto.sh` (dá para rodar sozinho também). Depois
+disso, um `omarchy-update` / `pacman -Syu` não quebra nada:
+
+| O que atualizou | O que acontece sozinho |
+| --- | --- |
+| Kernel (`linux-omarchy`) | gancho do pacman recompila o i915 com os patches para o kernel **novo** e refaz a imagem de boot; a câmera se recompila no primeiro boot nele; o `acpi_call` e o `ishtp_eclite` (bateria) vêm pelo DKMS |
+| `mesa` | gancho do pacman recompila o Mesa com o ID `0x9840` em segundo plano (algumas horas; até lá sem aceleração) |
+| `libfprint` | gancho próprio recompila com o driver CB2100 |
+| Qualquer coisa | 3 min depois de cada boot, uma checagem confere i915 e Mesa e conserta o que faltar |
+
+Os avisos aparecem como notificação na tela ("Vídeo atualizado, reinicie quando puder", ou o erro).
+Log: `/var/log/book-s-auto.log`. Se uma versão nova do kernel ou do Mesa não aceitar os patches, o
+pacote oficial continua instalado (tela no modo básico ou GPU sem aceleração) e a notificação avisa.
+
+```bash
+sudo touch /etc/book-s-auto.disable     # pausa a manutenção automática
+sudo ./auto/uninstall-auto.sh           # remove
+```
+
+A correção do UFS e a do ISH não dependem da versão. Nunca reinicie por sysrq neste aparelho; use
+`systemctl reboot`.
 
 ## Desinstalação
 

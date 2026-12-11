@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instalação completa do Galaxy Book S no Omarchy (ou Arch):
-#   UFS -> tampa/suspensão -> áudio -> digital -> câmera -> vídeo nativo (i915 + Mesa)
+#   UFS -> tampa/suspensão -> áudio -> digital -> câmera -> vídeo nativo (i915 + Mesa) -> manutenção automática
 # Uso: sudo ./install-all.sh [--yes] [--lid-only] [--skip-video] [--skip-camera] [--skip-fingerprint]
 #                            [--camera-fw ARQ] [--dsp-fw ARQ] [--kernel-src CAMINHO] [--workdir CAMINHO]
 set -euo pipefail
@@ -58,6 +58,9 @@ log "Etapa 1: correção do eUFS interno"
 log "Etapa 2: tampa e suspensão"
 "$ROOT_DIR/install.sh"
 
+log "Etapa 2b: bateria (EC-Lite do ISH)"
+"$ROOT_DIR/battery/install-battery.sh"
+
 if [[ $LID_ONLY -eq 1 ]]; then
   log "Somente UFS e tampa foram instalados"
   exit 0
@@ -91,6 +94,9 @@ if [[ $SKIP_VIDEO -eq 0 ]]; then
   log "Etapa 6: vídeo e display nativo"
   "$ROOT_DIR/video/scripts/install-video.sh" "${Y[@]}" "${EXTRA_ARGS[@]}"
 fi
+
+log "Etapa 7: manutenção automática depois de atualizações"
+"$ROOT_DIR/auto/install-auto.sh"
 
 log "Instalação completa finalizada"
 echo "Reinicie com: systemctl reboot"

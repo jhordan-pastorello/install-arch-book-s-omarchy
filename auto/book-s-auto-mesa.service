@@ -1,0 +1,11 @@
+[Unit]
+Description=Galaxy Book S: Mesa com o ID do Lakefield (0x9840)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/book-s-auto/book-s-auto.sh --mesa
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=infinity

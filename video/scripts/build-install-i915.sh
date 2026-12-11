@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Compila e instala o módulo i915 com os patches Lakefield.
 # Uso: sudo ./build-install-i915.sh /caminho/para/linux-7.3.6
+# KVER=<versão> compila para outro kernel instalado (ex.: o novo, antes de reiniciar nele).
 set -euo pipefail
 
 SRC="${1:-${KERNEL_SRC:-}}"
@@ -14,7 +15,7 @@ die() { printf '\nERRO: %s\n' "$*" >&2; exit 1; }
 # shellcheck source=../../lib/boot.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/lib/boot.sh"
 
-KVER="$(uname -r)"
+KVER="${KVER:-$(uname -r)}"
 if [[ "$KVER" != $KVER_ESPERADO && "${ALLOW_OTHER_KERNEL:-0}" != "1" ]]; then
   die "Kernel esperado: $KVER_ESPERADO (encontrado: $KVER). Use ALLOW_OTHER_KERNEL=1 se souber o que está fazendo."
 fi

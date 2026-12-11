@@ -1,0 +1,11 @@
+# Kernel novo instalado: recompila o i915 com os patches Lakefield para ele.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+
+[Action]
+Description = Galaxy Book S: agendando o i915 com os patches Lakefield para o kernel novo...
+When = PostTransaction
+Exec = /usr/bin/systemctl start --no-block book-s-auto-kernel.service

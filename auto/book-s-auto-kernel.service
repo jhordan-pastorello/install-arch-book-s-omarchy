@@ -1,0 +1,11 @@
+[Unit]
+Description=Galaxy Book S: i915 com os patches Lakefield para os kernels instalados
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/book-s-auto/book-s-auto.sh --kernel
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=infinity
